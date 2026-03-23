@@ -1,0 +1,68 @@
+logging:
+  level: INFO
+  json: true
+
+pipeline:
+  interval_seconds: 300
+  max_cycles: 0
+
+paper_trading: true
+
+tradingview:
+  webhook_url: "https://example.com/tradingview-webhook"
+  timeout_seconds: 10
+
+data:
+  crypto:
+    binance:
+      base_url: "https://api.binance.com"
+    coinbase:
+      base_url: "https://api.exchange.coinbase.com"
+  stock:
+    yahoo:
+      base_url: "https://query1.finance.yahoo.com"
+    polygon:
+      base_url: "https://api.polygon.io"
+      key_env: "POLYGON_KEY"
+
+cache:
+  enabled: false
+  redis_url: "redis://localhost:6379/0"
+  default_ttl_seconds: 60
+
+brokers:
+  binance:
+    key_env: "BINANCE_KEY"
+    secret_env: "BINANCE_SECRET"
+  coinbase:
+    key_env: "COINBASE_KEY"
+    secret_env: "COINBASE_SECRET"
+    passphrase_env: "COINBASE_PASSPHRASE"
+    base_url: "https://api.coinbase.com"
+  alpaca:
+    key_env: "ALPACA_KEY"
+    secret_env: "ALPACA_SECRET"
+    base_url: "https://paper-api.alpaca.markets"
+
+models:
+  xgboost:
+    classifier_path: "models/xgb_classifier.joblib"
+    regressor_path: "models/xgb_regressor.joblib"
+
+risk:
+  max_position_fraction: 0.05
+  max_portfolio_fraction: 0.20
+  drawdown_stop_fraction: 0.20
+  min_confidence: 0.55
+
+universe:
+  items:
+    - symbol: "BTCUSDT"
+      asset_class: "crypto"
+      timeframe: "1h"
+      preferred_exchange: "binance"
+    - symbol: "AAPL"
+      asset_class: "equity"
+      timeframe: "1h"
+      preferred_exchange: "yahoo"
+

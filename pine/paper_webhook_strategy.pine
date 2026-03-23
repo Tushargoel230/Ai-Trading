@@ -1,0 +1,90 @@
+//@version=5
+strategy("AI Paper Webhook Strategy (JSON Input)", overlay=true, pyramiding=0, initial_capital=10000)
+
+// This script is designed to execute paper trades in TradingView based on a JSON payload.
+// TradingView does not provide a native way for an external system to "push" a webhook into Pine,
+// so the JSON is provided as a manual input (or by a TradingView-to-execution adapter that
+// updates this input). The parsing logic below expects the payload shape:
+// {"symbol":"BTCUSDT","action":"buy","confidence":0.73,"strategy":"crypto_momentum"}
+
+PAPER_TRADING = input.bool(true, "Paper trading mode")
+incoming_json = input.string("", "Incoming webhook JSON")
+min_confidence = input.float(0.55, "Min confidence", step=0.01)
+
+var string last_key = ""
+
+// --- Minimal JSON field extraction (string-based) ---
+json_strip(s) =>
+    s1 = str.replace_all(s, "{", "")
+    s2 = str.replace_all(s1, "}", "")
+    str.trim(s2)
+
+json_unquote(s) =>
+    s1 = str.replace_all(s, "\"", "")
+    str.trim(s1)
+
+json_get_string(json, key) =>
+    // Looks for: "key":"value"
+    pattern = "\"" + key + "\""
+    idx = str.indexof(json, pattern)
+    if idx < 0
+        ""
+    else
+        // Find the first quote after the colon
+        after = str.substring(json, idx)
+        colon = str.indexof(after, ":")
+        if colon < 0
+            ""
+        else
+            tail = str.substring(after, colon + 1)
+            // Remove leading spaces
+            tail_trim = str.trim(tail)
+            // Expect quoted string
+            q1 = str.indexof(tail_trim, "\"")
+            if q1 < 0
+                ""
+            else
+                after_q1 = str.substring(tail_trim, q1 + 1)
+                q2 = str.indexof(after_q1, "\"")
+                if q2 < 0
+                    ""
+                else
+                    str.substring(after_q1, 0, q2)
+
+json_get_float(json, key) =>
+    pattern = "\"" + key + "\""
+    idx = str.indexof(json, pattern)
+    if idx < 0
+        na
+    else
+        after = str.substring(json, idx)
+        colon = str.indexof(after, ":")
+        if colon < 0
+            na
+        else
+            tail = str.substring(after, colon + 1)
+            tail_trim = str.trim(tail)
+            // Remove possible trailing commas/braces
+            tail_clean = str.replace_all(tail_trim, ",", "")
+            tail_clean2 = str.replace_all(tail_clean, "}", "")
+            str.tonumber(tail_clean2)
+
+json_sym = json_get_string(incoming_json, "symbol")
+json_action = json_get_string(incoming_json, "action")
+json_strategy = json_get_string(incoming_json, "strategy")
+json_conf = json_get_float(incoming_json, "confidence")
+
+key = json_sym + "|" + json_action + "|" + (na(json_conf) ? "na" : str.tostring(json_conf, format.mintick)) + "|" + json_strategy
+
+do_trade = PAPER_TRADING and (json_action == "buy" or json_action == "sell") and not na(json_conf) and json_conf >= min_confidence
+
+if barstate.islast and do_trade and key != last_key
+    last_key := key
+    if json_action == "buy"
+        strategy.entry("webhook_long", strategy.long, comment=json_strategy)
+    else
+        strategy.entry("webhook_short", strategy.short, comment=json_strategy)
+
+plotchar(do_trade, "Trade trigger", "T", location=location.top)
+
+
